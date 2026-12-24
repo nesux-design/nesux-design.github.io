@@ -1,0 +1,48 @@
+name: Publish AETHER APT repository
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: aether-apt-pages
+  cancel-in-progress: false
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out GitHub Pages site
+        uses: actions/checkout@v4
+
+      - name: Download and unpack the current AETHER APT release
+        run: |
+          archive="$RUNNER_TEMP/aether-apt-repo.tar.gz"
+          curl --fail --silent --show-error --location --retry 3 \
+            "https://github.com/nesux-design/Aether-shell/releases/download/bootstrap-latest/aether-apt-repo.tar.gz" \
+            --output "$archive"
+          site_dir="$GITHUB_WORKSPACE/Aether-shell/apt"
+          mkdir -p "$site_dir"
+          find "$site_dir" -mindepth 1 -delete
+          tar -xzf "$archive" --strip-components=1 -C "$site_dir"
+          test -s "$site_dir/aether-main/dists/stable/Release"
+          test -s "$site_dir/aether-main/dists/stable/main/binary-aarch64/Packages.gz"
+          test -s "$site_dir/aether-main/dists/stable/Contents-aarch64.gz"
+          test -s "$site_dir/aether-root/dists/root/Release"
+          test -s "$site_dir/aether-x11/dists/x11/Release"
+          touch "$GITHUB_WORKSPACE/.nojekyll"
+          du -sh "$site_dir"
+
+      - name: Publish repository to GitHub Pages
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add -A -- .nojekyll Aether-shell/apt
+          if git diff --cached --quiet; then
+            echo "AETHER APT repository is already current."
+            exit 0
+          fi
+          git commit -m "apt: publish AETHER repository"
+          git push origin HEAD:main
