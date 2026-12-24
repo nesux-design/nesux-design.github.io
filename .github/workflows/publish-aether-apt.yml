@@ -18,9 +18,16 @@ jobs:
         uses: actions/checkout@v4
 
       - name: Download and unpack the current AETHER APT release
+        env:
+          AETHER_SOURCE_TOKEN: ${{ secrets.AETHER_SOURCE_TOKEN }}
         run: |
+          if [ -z "$AETHER_SOURCE_TOKEN" ]; then
+            echo "::error::Configure AETHER_SOURCE_TOKEN with read access to the private nesux-design/Aether-shell repository."
+            exit 1
+          fi
           archive="$RUNNER_TEMP/aether-apt-repo.tar.gz"
           curl --fail --silent --show-error --location --retry 3 \
+            --header "Authorization: Bearer $AETHER_SOURCE_TOKEN" \
             "https://github.com/nesux-design/Aether-shell/releases/download/bootstrap-latest/aether-apt-repo.tar.gz" \
             --output "$archive"
           site_dir="$GITHUB_WORKSPACE/Aether-shell/apt"
